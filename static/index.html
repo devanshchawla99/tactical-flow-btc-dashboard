@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Tactical Flow — Algo Trading</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=DM+Mono:wght@300;400;500&family=Syne:wght@600;800&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:      #03050a;
+  --surface: #080d17;
+  --border:  #0f1e35;
+  --gold:    #e8a020;
+  --green:   #00d68f;
+  --red:     #ff3d71;
+  --blue:    #00b4d8;
+  --white:   #cdd6f4;
+  --dim:     #4a5568;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background: var(--bg);
+  color: var(--white);
+  font-family: 'Syne', sans-serif;
+  min-height: 100vh;
+}
+body::before {
+  content:'';
+  position:fixed; inset:0;
+  background:
+    linear-gradient(rgba(0,180,216,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,180,216,0.03) 1px, transparent 1px);
+  background-size: 50px 50px;
+  pointer-events:none; z-index:0;
+}
+header {
+  position:relative; z-index:10;
+  padding: 24px 48px;
+  border-bottom: 1px solid var(--border);
+  display:flex; justify-content:space-between; align-items:center;
+  background: linear-gradient(180deg, rgba(232,160,32,0.05) 0%, transparent 100%);
+}
+.brand h1 {
+  font-family: 'Orbitron', monospace;
+  font-size: 26px; font-weight:900;
+  letter-spacing: 6px; color: var(--gold);
+  text-shadow: 0 0 30px rgba(232,160,32,0.4);
+}
+.brand p {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px; color: var(--dim);
+  letter-spacing: 3px; margin-top:4px;
+}
+.header-right { display:flex; flex-direction:column; align-items:flex-end; gap:6px; }
+.live-badge {
+  display:flex; align-items:center; gap:8px;
+  background: rgba(0,214,143,0.1);
+  border: 1px solid rgba(0,214,143,0.25);
+  padding: 5px 14px; border-radius:2px;
+  font-family:'DM Mono',monospace; font-size:10px;
+  color: var(--green); letter-spacing:2px;
+}
+.live-dot {
+  width:6px; height:6px; background:var(--green);
+  border-radius:50%; animation: pulse 1.4s infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity:1; box-shadow:0 0 0 0 rgba(0,214,143,0.5); }
+  50%      { opacity:0.5; box-shadow:0 0 0 5px rgba(0,214,143,0); }
+}
+#clock {
+  font-family:'DM Mono',monospace; font-size:12px;
+  color:var(--dim); letter-spacing:2px;
+}
+.price-bar {
+  position:relative; z-index:10;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 48px;
+  display:flex; align-items:center; gap:32px;
+}
+.price-main {
+  font-family:'Orbitron',monospace;
+  font-size:36px; font-weight:700;
+  color:var(--gold);
+  text-shadow: 0 0 20px rgba(232,160,32,0.3);
+}
+.price-label {
+  font-family:'DM Mono',monospace;
+  font-size:10px; color:var(--dim); letter-spacing:2px;
+  margin-bottom:4px;
+}
+.refresh-btn {
+  margin-left:auto;
+  background: rgba(232,160,32,0.1);
+  border: 1px solid rgba(232,160,32,0.3);
+  color: var(--gold);
+  font-family:'DM Mono',monospace;
+  font-size:11px; letter-spacing:2px;
+  padding: 10px 24px; cursor:pointer; border-radius:2px;
+  transition: all 0.2s;
+}
+.refresh-btn:hover { background:rgba(232,160,32,0.2); }
+.refresh-btn:disabled { opacity:0.4; cursor:not-allowed; }
+main {
+  position:relative; z-index:10;
+  padding: 32px 48px;
+  display:grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 20px;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius:2px; padding:24px;
+  position:relative; overflow:hidden;
+  animation: fadeUp 0.5s ease both;
+}
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(10px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+.card:nth-child(1){animation-delay:0.1s}
+.card:nth-child(2){animation-delay:0.2s}
+.card:nth-child(3){animation-delay:0.3s}
+.card:nth-child(4){animation-delay:0.4s}
+.card::before {
+  content:''; position:absolute;
+  top:0; left:0; right:0; height:2px;
+}
+.card.gold::before  { background:var(--gold); }
+.card.blue::before  { background:var(--blue); }
+.card.green::before { background:var(--green); }
+.card.signal-card { grid-column: 1 / -1; }
+.card.signal-card::before { background: linear-gradient(90deg, var(--gold), var(--green)); }
+.card-label {
+  font-family:'DM Mono',monospace;
+  font-size:9px; letter-spacing:3px;
+  color:var(--dim); margin-bottom:12px;
+}
+.card-title {
+  font-family:'Orbitron',monospace;
+  font-size:16px; letter-spacing:3px;
+  color:var(--white); margin-bottom:20px;
+}
+.stat {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:10px 0; border-bottom:1px solid var(--border);
+}
+.stat:last-child { border-bottom:none; }
+.stat .lbl { font-family:'DM Mono',monospace; font-size:10px; color:var(--dim); letter-spacing:1px; }
+.stat .val { font-family:'DM Mono',monospace; font-weight:500; }
+.val.gold  { color:var(--gold); }
+.val.green { color:var(--green); }
+.val.red   { color:var(--red); }
+.val.blue  { color:var(--blue); }
+.val.white { color:var(--white); }
+.bias-badge {
+  display:inline-flex; align-items:center; gap:8px;
+  padding:10px 20px; border-radius:2px; margin-top:14px;
+  font-family:'Orbitron',monospace; font-size:18px; letter-spacing:3px;
+}
+.bias-badge.BULLISH { background:rgba(0,214,143,0.1); border:1px solid rgba(0,214,143,0.3); color:var(--green); }
+.bias-badge.BEARISH { background:rgba(255,61,113,0.1); border:1px solid rgba(255,61,113,0.3); color:var(--red); }
+.bias-badge.NEUTRAL { background:rgba(74,85,104,0.2);  border:1px solid rgba(74,85,104,0.4);  color:var(--dim); }
+.signal-grid {
+  display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:1px;
+  background:var(--border); margin-bottom:20px;
+}
+.sig-cell { background:var(--surface); padding:20px; text-align:center; }
+.sig-cell .lbl { font-family:'DM Mono',monospace; font-size:9px; color:var(--dim); letter-spacing:2px; margin-bottom:8px; }
+.sig-cell .val { font-family:'Orbitron',monospace; font-size:18px; font-weight:700; }
+.final-signal {
+  text-align:center; padding:24px; margin-bottom:20px;
+  font-family:'Orbitron',monospace; font-size:32px;
+  letter-spacing:4px; border-radius:2px;
+  border: 1px solid var(--border);
+}
+.final-signal.buy  { background:rgba(0,214,143,0.08);  color:var(--green); border-color:rgba(0,214,143,0.3); }
+.final-signal.sell { background:rgba(255,61,113,0.08); color:var(--red);   border-color:rgba(255,61,113,0.3); }
+.final-signal.wait { background:rgba(74,85,104,0.1);   color:var(--dim);   border-color:rgba(74,85,104,0.3); }
+.trade-grid {
+  display:grid; grid-template-columns:1fr 1fr 1fr 1fr; gap:12px;
+  margin-bottom:16px;
+}
+.trade-cell { background:var(--border); padding:16px; text-align:center; border-radius:2px; }
+.trade-cell .lbl { font-family:'DM Mono',monospace; font-size:9px; color:var(--dim); letter-spacing:2px; margin-bottom:8px; }
+.trade-cell .val { font-family:'Orbitron',monospace; font-size:15px; font-weight:700; }
+.conf-row { display:flex; align-items:center; gap:12px; }
+.conf-bar { flex:1; height:6px; background:var(--border); border-radius:3px; overflow:hidden; }
+.conf-fill { height:100%; border-radius:3px; transition: width 1s ease; }
+.conf-fill.HIGH   { width:100%; background:var(--green); }
+.conf-fill.MEDIUM { width:66%;  background:var(--gold); }
+.conf-fill.LOW    { width:33%;  background:var(--red); }
+.conf-label { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2px; }
+.conf-label.HIGH   { color:var(--green); }
+.conf-label.MEDIUM { color:var(--gold); }
+.conf-label.LOW    { color:var(--red); }
+.session-bar {
+  grid-column: 1 / -1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius:2px; padding:24px;
+  animation: fadeUp 0.5s 0.5s ease both;
+}
+.session-title {
+  font-family:'DM Mono',monospace; font-size:10px;
+  color:var(--dim); letter-spacing:3px; margin-bottom:16px;
+}
+.session-track {
+  display:grid; grid-template-columns: 35% 25% 27% 13%;
+  height:48px; gap:2px;
+}
+.session-seg {
+  display:flex; align-items:center; justify-content:center;
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2px;
+  border-radius:2px; font-weight:500;
+}
+.session-seg.asian  { background:rgba(0,180,216,0.12);  color:var(--blue); }
+.session-seg.london { background:rgba(232,160,32,0.1);  color:var(--gold); }
+.session-seg.ny     { background:rgba(0,214,143,0.12);  color:var(--green); border:1px solid rgba(0,214,143,0.2); }
+.session-seg.after  { background:rgba(74,85,104,0.1);   color:var(--dim); }
+.session-times {
+  display:flex; justify-content:space-between;
+  font-family:'DM Mono',monospace; font-size:9px;
+  color:var(--dim); margin-top:8px; letter-spacing:1px;
+}
+.loading {
+  position:fixed; inset:0; z-index:100;
+  background:var(--bg); display:flex;
+  flex-direction:column; align-items:center; justify-content:center; gap:20px;
+}
+.loading h2 {
+  font-family:'Orbitron',monospace; font-size:20px;
+  color:var(--gold); letter-spacing:4px;
+  animation: blink 1s infinite;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.spinner {
+  width:48px; height:48px;
+  border:3px solid var(--border);
+  border-top-color:var(--gold);
+  border-radius:50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+footer {
+  position:relative; z-index:10;
+  padding:16px 48px;
+  border-top:1px solid var(--border);
+  display:flex; justify-content:space-between;
+  font-family:'DM Mono',monospace; font-size:10px;
+  color:var(--dim); letter-spacing:2px;
+}
+@media(max-width:900px){
+  main { grid-template-columns:1fr 1fr; padding:16px; }
+  header,footer { padding:16px; }
+  .price-bar { padding:12px 16px; flex-wrap:wrap; gap:16px; }
+  .signal-grid,.trade-grid { grid-template-columns:1fr 1fr; }
+}
+@media(max-width:600px){
+  main { grid-template-columns:1fr; }
+  .brand h1 { font-size:20px; }
+}
+
+/* ── NOVA CHATBOT ── */
+#chat-bubble {
+  position:fixed; bottom:28px; right:28px; z-index:1000;
+  width:60px; height:60px; border-radius:50%;
+  background: linear-gradient(135deg, var(--gold), #f5c842);
+  cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  font-size:26px;
+  box-shadow: 0 0 24px rgba(232,160,32,0.6);
+  animation: pulse 1.4s infinite;
+  transition: transform 0.2s;
+}
+#chat-bubble:hover { transform: scale(1.1); }
+
+#chat-window {
+  position:fixed; bottom:100px; right:28px; z-index:1000;
+  width:360px; height:500px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:6px;
+  display:none; flex-direction:column;
+  box-shadow: 0 0 50px rgba(0,0,0,0.6);
+  overflow:hidden;
+}
+
+#chat-header {
+  padding:16px 20px;
+  border-bottom:1px solid var(--border);
+  background: linear-gradient(90deg, rgba(232,160,32,0.12), transparent);
+  display:flex; align-items:center; gap:12px;
+  flex-shrink:0;
+}
+
+#chat-messages {
+  flex:1; overflow-y:auto; padding:16px;
+  display:flex; flex-direction:column; gap:10px;
+  scrollbar-width:thin; scrollbar-color: var(--border) transparent;
+}
+
+.msg-ai {
+  background:rgba(232,160,32,0.08);
+  border:1px solid rgba(232,160,32,0.15);
+  padding:12px 14px; border-radius:4px;
+  font-family:'DM Mono',monospace; font-size:11px;
+  color:var(--white); line-height:1.7;
+  align-self:flex-start; max-width:95%;
+}
+
+.msg-user {
+  background:rgba(0,180,216,0.1);
+  border:1px solid rgba(0,180,216,0.2);
+  padding:12px 14px; border-radius:4px;
+  font-family:'DM Mono',monospace; font-size:11px;
+  color:var(--blue); line-height:1.7;
+  align-self:flex-end; max-width:95%;
+}
+
+#quick-btns {
+  padding:8px 12px;
+  display:flex; gap:6px; flex-wrap:wrap;
+  border-top:1px solid var(--border);
+  flex-shrink:0;
+}
+
+.quick-btn {
+  background:var(--border); border:none;
+  color:var(--dim);
+  font-family:'DM Mono',monospace; font-size:9px; letter-spacing:1px;
+  padding:5px 10px; border-radius:2px; cursor:pointer;
+  transition: all 0.2s;
+}
+.quick-btn:hover { background:rgba(232,160,32,0.15); color:var(--gold); }
+
+#chat-input-row {
+  padding:12px 16px;
+  border-top:1px solid var(--border);
+  display:flex; gap:8px; flex-shrink:0;
+}
+
+#chat-input {
+  flex:1; background:var(--border);
+  border:1px solid var(--border);
+  color:var(--white);
+  font-family:'DM Mono',monospace; font-size:12px;
+  padding:10px 14px; border-radius:2px; outline:none;
+  transition: border-color 0.2s;
+}
+#chat-input:focus { border-color:var(--gold); }
+
+#chat-send {
+  background:var(--gold); border:none;
+  color:var(--bg);
+  font-size:18px; font-weight:700;
+  padding:10px 16px; border-radius:2px;
+  cursor:pointer; transition: all 0.2s;
+}
+#chat-send:hover { background:#f5c842; }
+</style>
+</head>
+<body>
+
+<div class="loading" id="loading">
+  <div class="spinner"></div>
+  <h2>FETCHING BINANCE DATA...</h2>
+</div>
+
+<div style="position:fixed;width:400px;height:400px;background:rgba(232,160,32,0.05);border-radius:50%;filter:blur(100px);top:-100px;right:-100px;pointer-events:none;z-index:0;"></div>
+<div style="position:fixed;width:300px;height:300px;background:rgba(0,214,143,0.04);border-radius:50%;filter:blur(100px);bottom:-100px;left:-100px;pointer-events:none;z-index:0;"></div>
+
+<header>
+  <div class="brand">
+    <h1>TACTICAL FLOW</h1>
+    <p>ALGO TRADING · BTC/USDT · BINANCE · UTC+5:30 IST</p>
+  </div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>LIVE BINANCE DATA</div>
+    <div id="clock">--:--:-- IST</div>
+  </div>
+</header>
+
+<div class="price-bar">
+  <div>
+    <div class="price-label">BTC/USDT LIVE PRICE</div>
+    <div class="price-main" id="current-price">$--,---.--</div>
+  </div>
+  <div>
+    <div class="price-label">TECHNICAL FLOOR</div>
+    <div style="font-family:'Orbitron',monospace;font-size:22px;color:var(--blue)" id="tf-level">$--,---.--</div>
+  </div>
+  <div>
+    <div class="price-label">STRATEGIC FLOOR</div>
+    <div style="font-family:'Orbitron',monospace;font-size:22px;color:var(--gold)" id="sf-level">$--,---.--</div>
+  </div>
+  <div>
+    <div class="price-label">LAST UPDATED</div>
+    <div style="font-family:'DM Mono',monospace;font-size:12px;color:var(--dim)" id="gen-time">--</div>
+  </div>
+  <button class="refresh-btn" id="refresh-btn" onclick="loadData()">⟳ REFRESH</button>
+</div>
+
+<main>
+  <!-- CURRENT DAY -->
+  <div class="card gold">
+    <div class="card-label">CURRENT DAY · 5:30 AM → 9:30 AM IST</div>
+    <div class="card-title">TODAY'S BIAS</div>
+    <div class="stat">
+      <span class="lbl">OPEN @ 5:30 AM</span>
+      <span class="val gold" id="s1-open">--</span>
+    </div>
+    <div class="stat">
+      <span class="lbl">CLOSE @ 9:30 AM</span>
+      <span class="val gold" id="s1-close">--</span>
+    </div>
+    <div class="stat">
+      <span class="lbl">CHANGE %</span>
+      <span class="val white" id="s1-change">--</span>
+    </div>
+    <div class="bias-badge NEUTRAL" id="s1-bias">--</div>
+  </div>
+
+  <!-- STRATEGIC FLOOR -->
+  <div class="card blue">
+    <div class="card-label">STRATEGIC FLOOR · PREV DAY 5:30 AM → 5:30 AM IST</div>
+    <div class="card-title">STRATEGIC FLOOR</div>
+    <div class="stat">
+      <span class="lbl">DAY HIGH 🔺</span>
+      <span class="val green" id="s2-high">--</span>
+    </div>
+    <div class="stat">
+      <span class="lbl">DAY LOW 🔻</span>
+      <span class="val red" id="s2-low">--</span>
+    </div>
+    <div class="stat">
+      <span class="lbl">STRATEGIC FLOOR ⚡</span>
+      <span class="val gold" id="s2-floor">--</span>
+    </div>
+    <div class="stat">
+      <span class="lbl">PREV OPEN</span>
+      <span class="val white" id="s2-open">--</span>
+    </div>
+    <div class="stat">
+      <span class="lbl">PREV CLOSE</span>
+      <span class="val white" id="s2-close">--</span>
+    </div>
+    <div class="bias-badge NEUTRAL" id="s2-bias">--</div>
+  </div>
+
+  <!-- TECHNICAL FLOOR -->
+  <div class="card green">
+    <div class="card-label">TECHNICAL FLOOR · NY SESSION 8:30 PM → 1:30 AM IST</div>
+    <div class="card-title">TECHNICAL FLOOR</div>
+    <div class="stat">
+      <span class="lbl">BIGGEST CANDLE TIME</span>
+      <span class="val white" id="s3-time">--</span>
+    </div>
+    <div class="stat">
+      <span class="lbl">CANDLE OPEN</span>
+      <span class="val gold" id="s3-open">--</span>
+    </div>
+    <div class="stat">
+      <span class="lbl">CANDLE CLOSE</span>
+      <span class="val white" id="s3-close">--</span>
+    </div>
+    <div class="stat">
+      <span class="lbl">BODY SIZE</span>
+      <span class="val blue" id="s3-body">--</span>
+    </div>
+    <div class="stat" style="border-top:1px solid rgba(0,214,143,0.3);margin-top:4px;">
+      <span class="lbl" style="color:var(--green)">⚡ TECHNICAL FLOOR LEVEL</span>
+      <span class="val gold" style="font-size:16px" id="s3-tf">--</span>
+    </div>
+    <div class="bias-badge NEUTRAL" id="s3-bias">--</div>
+  </div>
+
+  <!-- FINAL SIGNAL -->
+  <div class="card signal-card">
+    <div class="card-label">FINAL BIAS DECISION</div>
+    <div class="final-signal wait" id="final-signal">LOADING...</div>
+    <div class="signal-grid">
+      <div class="sig-cell">
+        <div class="lbl">CONFIDENCE</div>
+        <div class="val white" id="sig-conf">--</div>
+      </div>
+      <div class="sig-cell">
+        <div class="lbl">ENTRY</div>
+        <div class="val gold" id="sig-entry-top">--</div>
+      </div>
+      <div class="sig-cell">
+        <div class="lbl">TAKE PROFIT</div>
+        <div class="val green" id="sig-tp-top">--</div>
+      </div>
+      <div class="sig-cell">
+        <div class="lbl">STOP LOSS</div>
+        <div class="val red" id="sig-sl-top">--</div>
+      </div>
+    </div>
+    <div class="trade-grid">
+      <div class="trade-cell">
+        <div class="lbl">ENTRY PRICE</div>
+        <div class="val gold" id="sig-entry">--</div>
+      </div>
+      <div class="trade-cell">
+        <div class="lbl">TAKE PROFIT</div>
+        <div class="val green" id="sig-tp">--</div>
+      </div>
+      <div class="trade-cell">
+        <div class="lbl">STOP LOSS</div>
+        <div class="val red" id="sig-sl">--</div>
+      </div>
+      <div class="trade-cell">
+        <div class="lbl">RISK : REWARD</div>
+        <div class="val blue" id="sig-rr">--</div>
+      </div>
+    </div>
+    <div class="conf-row">
+      <span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--dim);letter-spacing:2px;">SIGNAL STRENGTH</span>
+      <div class="conf-bar"><div class="conf-fill LOW" id="conf-fill"></div></div>
+      <span class="conf-label LOW" id="conf-label">--</span>
+    </div>
+  </div>
+
+  <!-- SESSION MAP -->
+  <div class="session-bar">
+    <div class="session-title">24H SESSION MAP · IST TIMEZONE (UTC+5:30)</div>
+    <div class="session-track">
+      <div class="session-seg asian">ASIAN SESSION</div>
+      <div class="session-seg london">LONDON</div>
+      <div class="session-seg ny">⚡ NEW YORK — TECHNICAL FLOOR</div>
+      <div class="session-seg after">POST</div>
+    </div>
+    <div class="session-times">
+      <span>5:30 AM</span>
+      <span>9:30 AM</span>
+      <span>12:30 PM</span>
+      <span>5:00 PM</span>
+      <span>8:30 PM</span>
+      <span>1:30 AM</span>
+      <span>5:30 AM</span>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span>TACTICAL FLOW · BY DEVANSH CHAWLA · NMIMS MUMBAI</span>
+  <span>BINANCE API · BTC/USDT · CCXT + PANDAS + PYTZ + FLASK + GEMINI AI</span>
+  <span id="footer-date">--</span>
+</footer>
+
+<!-- NOVA AI CHATBOT BUBBLE -->
+<div id="chat-bubble" onclick="toggleChat()">🤖</div>
+
+<!-- NOVA CHAT WINDOW -->
+<div id="chat-window">
+  <!-- HEADER -->
+  <div id="chat-header">
+    <div style="font-size:28px;">🤖</div>
+    <div>
+      <div style="font-family:'Orbitron',monospace;font-size:13px;color:var(--gold);letter-spacing:2px;">NOVA</div>
+      <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--green);letter-spacing:2px;">● AI TRADING ASSISTANT</div>
+    </div>
+    <div onclick="toggleChat()" style="margin-left:auto;cursor:pointer;color:var(--dim);font-size:20px;padding:4px 8px;">✕</div>
+  </div>
+
+  <!-- MESSAGES -->
+  <div id="chat-messages">
+    <div class="msg-ai">
+      👋 Hi! I'm <b>NOVA</b> — your AI Trading Assistant!<br><br>
+      Ask me anything about today's market! 🚀<br><br>
+      Try asking:<br>
+      • "Is market bullish today?"<br>
+      • "What is my entry price?"<br>
+      • "Explain the signal"<br>
+      • "What is Technical Floor?"
+    </div>
+  </div>
+
+  <!-- QUICK BUTTONS -->
+  <div id="quick-btns">
+    <button class="quick-btn" onclick="askQuick('Is market bullish today?')">Bullish?</button>
+    <button class="quick-btn" onclick="askQuick('What is my entry price?')">Entry?</button>
+    <button class="quick-btn" onclick="askQuick('Explain the signal')">Explain</button>
+    <button class="quick-btn" onclick="askQuick('What is Technical Floor?')">Tech Floor?</button>
+    <button class="quick-btn" onclick="askQuick('Should I trade now?')">Trade now?</button>
+  </div>
+
+  <!-- INPUT -->
+  <div id="chat-input-row">
+    <input id="chat-input" type="text" placeholder="Ask NOVA anything..."
+      onkeypress="if(event.key==='Enter') sendMessage()"/>
+    <button id="chat-send" onclick="sendMessage()">→</button>
+  </div>
+</div>
+
+<script>
+// CLOCK
+function updateClock() {
+  const ist = new Date(new Date().toLocaleString("en-US", {timeZone:"Asia/Kolkata"}));
+  const pad = n => String(n).padStart(2,'0');
+  document.getElementById('clock').textContent =
+    `${pad(ist.getHours())}:${pad(ist.getMinutes())}:${pad(ist.getSeconds())} IST`;
+  document.getElementById('footer-date').textContent =
+    ist.toLocaleDateString("en-IN",{day:'2-digit',month:'short',year:'numeric'});
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+const fmt      = n => n != null ? '$' + Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : '--';
+const biasText = b => b === 'BULLISH' ? '▲ BULLISH' : b === 'BEARISH' ? '▼ BEARISH' : '— NEUTRAL';
+
+async function loadData() {
+  const btn     = document.getElementById('refresh-btn');
+  const loading = document.getElementById('loading');
+  btn.disabled = true;
+  btn.textContent = '⟳ LOADING...';
+  loading.style.display = 'flex';
+  try {
+    const res = await fetch('/api/data');
+    if (!res.ok) throw new Error('Server error');
+    const d = await res.json();
+    document.getElementById('gen-time').textContent      = d.generated_at;
+    document.getElementById('current-price').textContent = fmt(d.step3.current_price);
+    document.getElementById('tf-level').textContent      = fmt(d.step3.technical_floor_level);
+    document.getElementById('sf-level').textContent      = fmt(d.step2.strategic_floor);
+    document.getElementById('s1-open').textContent   = fmt(d.step1.open);
+    document.getElementById('s1-close').textContent  = fmt(d.step1.close);
+    document.getElementById('s1-change').textContent = d.step1.change_pct + '%';
+    const b1 = document.getElementById('s1-bias');
+    b1.textContent = biasText(d.step1.bias);
+    b1.className   = 'bias-badge ' + d.step1.bias;
+    document.getElementById('s2-high').textContent  = fmt(d.step2.day_high);
+    document.getElementById('s2-low').textContent   = fmt(d.step2.day_low);
+    document.getElementById('s2-floor').textContent = fmt(d.step2.strategic_floor);
+    document.getElementById('s2-open').textContent  = fmt(d.step2.day_open);
+    document.getElementById('s2-close').textContent = fmt(d.step2.day_close);
+    const b2 = document.getElementById('s2-bias');
+    b2.textContent = biasText(d.step2.prev_bias);
+    b2.className   = 'bias-badge ' + d.step2.prev_bias;
+    document.getElementById('s3-time').textContent  = d.step3.biggest_candle_time;
+    document.getElementById('s3-open').textContent  = fmt(d.step3.biggest_candle_open);
+    document.getElementById('s3-close').textContent = fmt(d.step3.biggest_candle_close);
+    document.getElementById('s3-body').textContent  = fmt(d.step3.biggest_body_size);
+    document.getElementById('s3-tf').textContent    = fmt(d.step3.technical_floor_level);
+    const b3 = document.getElementById('s3-bias');
+    b3.textContent = biasText(d.step3.tf_bias);
+    b3.className   = 'bias-badge ' + d.step3.tf_bias;
+    const s4 = d.step4;
+    const fs = document.getElementById('final-signal');
+    fs.textContent = s4.final_signal;
+    fs.className   = 'final-signal ' +
+      (s4.final_signal.includes('BUY')  ? 'buy'  :
+       s4.final_signal.includes('SELL') ? 'sell' : 'wait');
+    document.getElementById('sig-conf').textContent      = s4.confidence;
+    document.getElementById('sig-conf').style.color      = s4.confidence === 'HIGH' ? 'var(--green)' : s4.confidence === 'MEDIUM' ? 'var(--gold)' : 'var(--red)';
+    document.getElementById('sig-entry-top').textContent = fmt(s4.entry);
+    document.getElementById('sig-tp-top').textContent    = fmt(s4.take_profit);
+    document.getElementById('sig-sl-top').textContent    = fmt(s4.stop_loss);
+    document.getElementById('sig-entry').textContent     = fmt(s4.entry);
+    document.getElementById('sig-tp').textContent        = fmt(s4.take_profit);
+    document.getElementById('sig-sl').textContent        = fmt(s4.stop_loss);
+    document.getElementById('sig-rr').textContent        = s4.risk_reward ? '1:' + s4.risk_reward : '--';
+    const cf = document.getElementById('conf-fill');
+    cf.className = 'conf-fill ' + s4.confidence;
+    document.getElementById('conf-label').textContent = s4.confidence;
+    document.getElementById('conf-label').className   = 'conf-label ' + s4.confidence;
+  } catch(e) {
+    console.error(e);
+    alert('Could not connect to Flask! Make sure python app.py is running.');
+  } finally {
+    loading.style.display = 'none';
+    btn.disabled = false;
+    btn.textContent = '⟳ REFRESH';
+  }
+}
+
+// CHATBOT
+function toggleChat() {
+  const win = document.getElementById('chat-window');
+  win.style.display = win.style.display === 'flex' ? 'none' : 'flex';
+}
+
+function askQuick(q) {
+  document.getElementById('chat-input').value = q;
+  sendMessage();
+}
+
+function addMessage(text, isUser) {
+  const msgs = document.getElementById('chat-messages');
+  const div  = document.createElement('div');
+  div.className = isUser ? 'msg-user' : 'msg-ai';
+  div.innerHTML = text.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function addTyping() {
+  const msgs = document.getElementById('chat-messages');
+  const div  = document.createElement('div');
+  div.id = 'typing-indicator';
+  div.className = 'msg-ai';
+  div.style.animation = 'blink 1s infinite';
+  div.textContent = '⏳ NOVA is thinking...';
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const q     = input.value.trim();
+  if (!q) return;
+  addMessage(q, true);
+  input.value = '';
+  addTyping();
+  try {
+    const res = await fetch('/api/chat', {
+      method:  'POST',
+      headers: {'Content-Type':'application/json'},
+      body:    JSON.stringify({question: q})
+    });
+    const data = await res.json();
+    document.getElementById('typing-indicator')?.remove();
+    addMessage(data.answer, false);
+  } catch(e) {
+    document.getElementById('typing-indicator')?.remove();
+    addMessage('⚠️ Could not connect. Make sure Flask is running!', false);
+  }
+}
+
+loadData();
+setInterval(loadData, 300000);
+</script>
+</body>
+</html>

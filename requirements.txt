@@ -1,0 +1,6 @@
+ccxt
+pandas
+pytz
+flask
+flask-cors
+google-genai
