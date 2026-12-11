@@ -3,4 +3,5 @@ pandas
 pytz
 flask
 flask-cors
-google-genai
+requests
+python-dotenv
